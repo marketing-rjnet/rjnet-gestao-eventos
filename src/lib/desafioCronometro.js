@@ -127,3 +127,31 @@ export function melhorTentativa(tentativas) {
     return melhor;
   }, null);
 }
+
+// D-105: organiza os participantes de UM dia nas 3 seções da planilha
+// exportada — mesmo recorte que o operador já vê nas sub-abas Ganhadores
+// e Ranking, só que numa leitura única:
+//   1. ganhadores — melhor tentativa com acerto exato, na ordem em que
+//      foram cadastrados (quem ganhou primeiro aparece primeiro);
+//   2. ranking    — Top N por menor diferença, empate pelo cadastro mais
+//      antigo (MESMA regra de DesafioRanking.jsx e da RPC pública);
+//   3. demais     — todo o resto, do cadastro mais recente pro mais antigo.
+// Recebe participantes já "achatados" (melhor tentativa resolvida pelo
+// chamador via melhorTentativa()): { id, criadoEm, isExactHit,
+// differenceCentiseconds }. differenceCentiseconds null = participante
+// sem nenhuma tentativa — nunca entra no ranking (cai em "demais").
+// Nenhum participante aparece em mais de uma seção.
+export function organizarResultadoDesafio(participantes, limiteRanking = 10) {
+  const lista = participantes || [];
+  const porCadastro = (a, b) => new Date(a.criadoEm) - new Date(b.criadoEm);
+  const ganhadores = lista.filter((p) => p.isExactHit).sort(porCadastro);
+  const ranking = lista
+    .filter((p) => !p.isExactHit && p.differenceCentiseconds != null)
+    .sort((a, b) => a.differenceCentiseconds - b.differenceCentiseconds || porCadastro(a, b))
+    .slice(0, limiteRanking);
+  const noRanking = new Set(ranking.map((p) => p.id));
+  const demais = lista
+    .filter((p) => !p.isExactHit && !noRanking.has(p.id))
+    .sort((a, b) => porCadastro(b, a));
+  return { ganhadores, ranking, demais };
+}

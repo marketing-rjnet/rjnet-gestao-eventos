@@ -231,7 +231,7 @@ test.describe('Desafio RJNet — Acerte 00:03:33', () => {
     await expect(row).toContainText('00:00:02');
   });
 
-  test('painel mostra estatísticas e permite exportar CSV', async ({ page }) => {
+  test('painel mostra estatísticas e permite exportar a planilha (.xlsx)', async ({ page }) => {
     await goToDesafio(page);
     await page.locator('input[placeholder="Ex: Sexta-feira"]').fill('Dia Painel');
     await page.locator('button', { hasText: 'Criar dia' }).click();
@@ -244,9 +244,15 @@ test.describe('Desafio RJNet — Acerte 00:03:33', () => {
     await expect(page.locator('.grid-kpi-3').first()).toContainText('Participantes');
 
     const downloadPromise = page.waitForEvent('download');
-    await page.locator('button', { hasText: 'Exportar CSV' }).click();
+    await page.locator('button', { hasText: 'Exportar planilha' }).click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toContain('desafio_');
+    expect(download.suggestedFilename()).toMatch(/^desafio_.*\.xlsx$/);
+    // D-105: .xlsx de verdade (zip OOXML), já com a faixa da seção do participante
+    const bytes = require('fs').readFileSync(await download.path());
+    expect(bytes.subarray(0, 2).toString('latin1')).toBe('PK');
+    const conteudo = bytes.toString('utf8');
+    expect(conteudo).toContain('RANKING — TOP 10 (1)');
+    expect(conteudo).toContain('Carlos Teste');
   });
 
   test('tela de TV mostra o ranking e os KPIs (menor diferença, média, alvo) em modo local', async ({ page, context }) => {

@@ -1,13 +1,13 @@
 import React, { useMemo } from 'react';
 import { useApp } from '../../hooks/useApp';
 import { Kpi } from '../../components/ui';
-import { centesimosParaTempo, formatarDiferenca, melhorTentativa } from '../../lib/desafioCronometro';
-import { exportDesafioEntriesCSV } from '../../utils/csv';
+import { centesimosParaTempo, formatarDiferenca, melhorTentativa, organizarResultadoDesafio } from '../../lib/desafioCronometro';
+import { exportDesafioPlanilha } from '../../utils/xlsx';
 
 // Desafio RJNet — Acerte 00:03:33 (D-089, D-098): painel administrativo
 // do dia — KPIs, últimos cadastrados, participantes por dia (agrupado
 // por data local, mesmo cuidado de MesDetail.jsx pra não virar o dia
-// errado perto da meia-noite) e exportação CSV. Toda estatística é
+// errado perto da meia-noite) e exportação da planilha (.xlsx, D-105). Toda estatística é
 // derivada só das participações desse `event_id` (nunca mistura dias) e
 // sempre pela MELHOR tentativa de cada participante (melhorTentativa(),
 // desafioCronometro.js — mesma regra do Ranking/Ganhadores/RPC pública).
@@ -36,21 +36,23 @@ export function DesafioDashboard({ desafio, entries }) {
     return { total, ganhadores, menorDiferenca, mediaCentesimos, porDia, ultimos };
   }, [entries]);
 
-  // csv.js não carrega lógica de negócio — o cálculo de "melhor tentativa"
-  // acontece aqui (mesma regra de sempre) e vira campos planos no formato
-  // que exportDesafioEntriesCSV já esperava antes do D-098.
+  // xlsx.js não carrega lógica de negócio — a "melhor tentativa" é
+  // resolvida aqui (mesma regra de sempre) e a separação em Ganhadores /
+  // Ranking / Demais vem de organizarResultadoDesafio() (D-105).
+  // differenceCentiseconds fica null quando o participante não tem
+  // tentativa nenhuma: assim ele nunca aparece como 1º do ranking.
   const exportar = () => {
-    const paraExportar = entries.map((e) => {
+    const participantes = entries.map((e) => {
       const melhor = melhorTentativa(e.tentativas);
       return {
         ...e,
         resultDisplay: melhor?.resultDisplay || '',
-        differenceCentiseconds: melhor?.differenceCentiseconds ?? 0,
+        differenceCentiseconds: melhor ? melhor.differenceCentiseconds : null,
         isExactHit: melhor?.isExactHit || false,
         attemptCount: (e.tentativas || []).length,
       };
     });
-    exportDesafioEntriesCSV(paraExportar, desafio.nome, formatarDiferenca, undefined, desafio.premiosRanking);
+    exportDesafioPlanilha(organizarResultadoDesafio(participantes), desafio.nome, formatarDiferenca, undefined, desafio.premiosRanking);
   };
 
   return (
@@ -70,7 +72,7 @@ export function DesafioDashboard({ desafio, entries }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <span className="section-title">Últimos participantes cadastrados</span>
           <button type="button" className="btn-primary" style={{ fontSize: 12 }} onClick={exportar} disabled={entries.length === 0}>
-            ⬇️ Exportar CSV
+            ⬇️ Exportar planilha
           </button>
         </div>
         {stats.ultimos.length === 0 ? (
