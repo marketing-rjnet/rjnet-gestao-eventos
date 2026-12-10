@@ -4,6 +4,23 @@ Histórico de mudanças relevantes. Mais recente no topo.
 
 ---
 
+## [v5.30] — Desafio RJNet: export em planilha .xlsx organizada (D-105)
+**Data:** 2026-12-10
+**Branch:** `claude/upbeat-mayer-kbltn4`
+
+**O que mudou**
+- Painel do Desafio: "Exportar CSV" virou **"Exportar planilha"** (.xlsx), já organizada em 3 blocos com faixa colorida — 🏆 Ganhadores (acerto exato) → Ranking Top 10 (na ordem das posições, com o prêmio da posição) → Demais participantes (mais recente primeiro). Cabeçalho congelado, mesmas 13 colunas de antes.
+- Participante sem tentativa não aparece mais como 1º do ranking no arquivo exportado.
+- Novo gerador de .xlsx sem dependência (`src/utils/xlsx.js`) + `organizarResultadoDesafio()` em `desafioCronometro.js`; testes em `tests/xlsx.unit.test.js` e `tests/desafioCronometro.unit.test.js`.
+
+**Por que mudou**
+- O CSV vinha na ordem do banco e o marketing reorganizava à mão a cada dia de evento (modelo: planilha da Expo Costa Verde, sábado).
+
+**Ações manuais necessárias**
+- Nenhuma (só frontend).
+
+---
+
 ## [v5.29] — Módulo de Landing Pages + Aquisição (D-104)
 **Data:** 2026-09-03
 **Branch:** `claude/landing-pages-acquisition-module-8gn4u2`
