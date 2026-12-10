@@ -3241,6 +3241,34 @@ O mesmo padrão existe em `quiz_perguntas` (`respostaCorretaId`, D-080) — **n�
 
 ---
 
+### [D-105] — Desafio RJNet: export vira planilha .xlsx organizada (Ganhadores → Ranking Top 10 → Demais)
+
+**Data:** 2026-12-10
+**Tipo:** Feature (relatório) / utilitário novo sem dependência
+
+**Contexto:** O export do Painel do Desafio (`exportDesafioEntriesCSV`, D-089/D-095/D-098) gerava um CSV com os participantes na ordem em que vinham do banco (cadastro mais recente primeiro). Num dia real (Expo Costa Verde, sábado — 219 participantes), os 2 ganhadores e o Top 10 ficavam espalhados no meio de todo mundo, e o marketing reorganizava a planilha à mão: faixa verde "🏆 GANHADORES — ACERTO EXATO (n)", faixa azul "RANKING — TOP 10 (n)" na ordem das posições, faixa cinza "DEMAIS PARTICIPANTES (n)", cabeçalho escuro congelado. O responsável enviou essa planilha como modelo e pediu que o export já saísse assim.
+
+**Decisão:**
+- **Formato .xlsx, não CSV**: faixa colorida, mesclagem e cabeçalho congelado não existem em CSV. O botão do Painel passa a ser "Exportar planilha" e baixa `desafio_<dia>_<data>.xlsx` (aba "Resultado"). Mesmas 13 colunas do CSV anterior — só a ORGANIZAÇÃO das linhas mudou.
+- **Separação das seções é domínio puro**: `organizarResultadoDesafio()` (`src/lib/desafioCronometro.js`, ao lado de `melhorTentativa()`) — ganhadores (acerto exato, ordem de cadastro: quem ganhou primeiro vem primeiro), ranking (Top 10 por menor diferença, empate pelo cadastro mais antigo — mesma regra de `DesafioRanking.jsx`/RPC pública) e demais (resto, mais recente primeiro). Ninguém aparece em duas seções.
+- **Gerador de .xlsx próprio, sem dependência nova** (`src/utils/xlsx.js`, `montarXlsx()`): 1 aba, texto/número, faixas de seção mescladas, cabeçalho congelado, larguras; zip gravado sem compressão (STORE + CRC32). Mesmo espírito do QR Code em `<canvas>`: o projeto não adiciona lib pra algo que cabe num arquivo. `exportDesafioPlanilha()` só formata as linhas (sem regra de negócio, mesmo contrato de `csv.js`). `exportDesafioEntriesCSV` removida de `csv.js`.
+- **Correção junto**: participante sem nenhuma tentativa era achatado com `differenceCentiseconds: 0` e podia aparecer como 1º do ranking no export; agora vai com `null` e cai em "Demais".
+
+**Alternativas Avaliadas:**
+- **CSV com linhas de seção em texto** — descartado: resolve a ordem mas não a leitura (sem cor/mesclagem/congelamento), e o modelo enviado pelo responsável é justamente o visual.
+- **Biblioteca (SheetJS/ExcelJS)** — descartado: SheetJS community não grava estilo; ExcelJS soma ~1 MB ao bundle pra um único relatório. O subconjunto de OOXML necessário cabe em ~150 linhas testadas.
+- **"Demais" ordenado por diferença (continuação do ranking 11º, 12º…)** — não adotado agora: o modelo do responsável mantém a ordem de cadastro; fica como ajuste trivial (1 linha em `organizarResultadoDesafio()`) se for pedido.
+
+**Impactos:** Só o export do Painel do Desafio (marketing e comercial, D-101). Nenhuma mudança de banco, RLS, RPC ou Tela de TV. Validado reconstruindo a planilha-modelo do responsável a partir dos mesmos 219 participantes embaralhados: 0 diferenças de célula, mesmas mesclagens/cores/congelamento; arquivo abre no LibreOffice e no openpyxl.
+
+**Arquivos Afetados:** novos — `src/utils/xlsx.js`, `tests/xlsx.unit.test.js`; alterados — `src/lib/desafioCronometro.js`, `src/features/desafio/DesafioDashboard.jsx`, `src/utils/csv.js`, `tests/desafioCronometro.unit.test.js`, `tests/desafio.test.js`, `package.json` (script `test:unit`), docs.
+
+**Riscos:** Baixo. Gerador próprio de OOXML pode divergir de algum leitor mais estrito — mitigado por teste unitário do zip (CRC, diretório central) e validação em LibreOffice/openpyxl; Excel e Google Sheets aceitam o mesmo subconjunto.
+
+**Status:** Ativa.
+
+---
+
 ## Processo Obrigatório
 
 Sempre que uma etapa da refatoração for concluída:

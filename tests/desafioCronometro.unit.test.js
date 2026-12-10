@@ -29,7 +29,7 @@ function assert(desc, cond) {
     TARGET_CENTISECONDS_PADRAO, MAX_TENTATIVAS_PADRAO, TIPOS_PREMIO,
     validarFormatoTempo, parseTempoParaCentesimos, centesimosParaTempo,
     calcularResultadoDesafio, formatarDiferenca,
-    formatarDigitosCronometro, melhorTentativa,
+    formatarDigitosCronometro, melhorTentativa, organizarResultadoDesafio,
   } = mod;
 
   console.log('\nconstantes');
@@ -116,6 +116,35 @@ function assert(desc, cond) {
     { attemptNumber: 1, differenceCentiseconds: 10, resultDisplay: 'primeira' },
   ];
   assert('empate na diferença: vence a de menor attemptNumber (a primeira a alcançar)', melhorTentativa(exEmpate).resultDisplay === 'primeira');
+
+
+  console.log('\norganizarResultadoDesafio — seções da planilha exportada (D-105)');
+  const p = (id, diff, exato, hora) => ({ id, differenceCentiseconds: diff, isExactHit: exato, criadoEm: `2026-12-05T${hora}:00-03:00` });
+  const participantes = [
+    p('tarde-ganhou', 0, true, '17:48'),
+    p('cedo-ganhou', 0, true, '16:28'),
+    p('d5', 5, false, '15:00'),
+    p('d1-tarde', 1, false, '19:51'),
+    p('d1-cedo', 1, false, '19:20'),
+    p('sem-tentativa', null, false, '20:00'),
+    ...Array.from({ length: 10 }, (_, i) => p(`d${20 + i}`, 20 + i, false, `1${i}:30`)),
+  ];
+  const { ganhadores, ranking, demais } = organizarResultadoDesafio(participantes);
+  assert('ganhadores = só acerto exato, na ordem de cadastro (quem ganhou primeiro vem primeiro)',
+    ganhadores.map((x) => x.id).join() === 'cedo-ganhou,tarde-ganhou');
+  assert('ranking limitado ao Top 10', ranking.length === 10);
+  assert('ranking por menor diferença, empate pelo cadastro mais antigo',
+    ranking.slice(0, 3).map((x) => x.id).join() === 'd1-cedo,d1-tarde,d5');
+  assert('ganhador nunca entra no ranking', !ranking.some((x) => x.isExactHit));
+  assert('participante sem tentativa nunca entra no ranking', !ranking.some((x) => x.id === 'sem-tentativa'));
+  assert('demais = todo o resto (sem tentativa + quem ficou fora do Top 10)',
+    demais.length === participantes.length - ganhadores.length - ranking.length && demais.some((x) => x.id === 'sem-tentativa'));
+  const ordemDemais = demais.map((x) => new Date(x.criadoEm).getTime());
+  assert('demais do cadastro mais recente pro mais antigo', ordemDemais.every((t, i) => i === 0 || ordemDemais[i - 1] >= t));
+  const ids = [...ganhadores, ...ranking, ...demais].map((x) => x.id);
+  assert('ninguém aparece em duas seções nem some', new Set(ids).size === participantes.length && ids.length === participantes.length);
+  const vazio = organizarResultadoDesafio([]);
+  assert('lista vazia -> 3 seções vazias', vazio.ganhadores.length === 0 && vazio.ranking.length === 0 && vazio.demais.length === 0);
 
   console.log(`\n${passed} passaram, ${failed} falharam`);
   if (failed > 0) process.exit(1);
